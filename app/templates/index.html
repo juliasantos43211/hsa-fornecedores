@@ -1187,11 +1187,11 @@
 
     <!-- MODAL: UPLOAD DE DOCUMENTO (REPOSITÓRIO DIGITAL & CONTROLO DE PRAZOS) -->
     <div id="uploadModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
-        <div class="bg-white rounded-2xl max-w-lg w-full max-h-[90vh] overflow-y-auto shadow-2xl border border-slate-200">
+        <div class="bg-white rounded-2xl max-w-xl w-full max-h-[90vh] overflow-y-auto shadow-2xl border border-slate-200">
             <div class="px-6 py-4 border-b border-slate-200 bg-slate-50 flex justify-between items-center">
                 <div>
                     <h3 class="text-base font-bold text-slate-900">Anexar Documento Comprobatório</h3>
-                    <p class="text-xs text-slate-500">Repositório digital com registo obrigatório de vigência</p>
+                    <p class="text-xs text-slate-500">Repositório digital com registro individual de vigência por documento</p>
                 </div>
                 <button onclick="closeUploadModal()" class="text-slate-400 hover:text-slate-600">
                     <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
@@ -1210,8 +1210,8 @@
                     <span class="inline-block px-3 py-1 rounded-full text-[11px] font-bold uppercase tracking-wider bg-emerald-100 text-emerald-800">
                         Upload Completo com Sucesso
                     </span>
-                    <h4 class="text-base font-bold text-slate-900 mt-1.5">Documento Registrado com Sucesso</h4>
-                    <p class="text-xs text-slate-500 mt-0.5">O documento foi anexado e os prazos foram computados no sistema.</p>
+                    <h4 id="uploadSuccessHeading" class="text-base font-bold text-slate-900 mt-1.5">Documento Registrado com Sucesso</h4>
+                    <p class="text-xs text-slate-500 mt-0.5">Os documentos foram anexados e os prazos individuais foram computados no sistema.</p>
                 </div>
 
                 <div class="bg-slate-50 border border-slate-200 rounded-xl p-4 text-left text-xs space-y-2.5">
@@ -1228,16 +1228,16 @@
                         <span id="uploadSuccessSupplierName" class="font-semibold text-sky-800 text-right"></span>
                     </div>
                     <div class="flex justify-between items-start gap-2">
-                        <span class="text-slate-500 font-medium shrink-0">Arquivo(s):</span>
-                        <span id="uploadSuccessFileName" class="font-mono text-slate-600 text-right truncate max-w-[200px]"></span>
-                    </div>
-                    <div class="flex justify-between items-start gap-2">
                         <span class="text-slate-500 font-medium shrink-0">Quantidade:</span>
                         <span id="uploadSuccessCount" class="font-semibold text-slate-800 text-right"></span>
                     </div>
                     <div class="flex justify-between items-start gap-2">
-                        <span class="text-slate-500 font-medium shrink-0">Vencimento:</span>
-                        <span id="uploadSuccessVenc" class="font-mono font-semibold text-slate-800 text-right"></span>
+                        <span class="text-slate-500 font-medium shrink-0">Arquivo(s):</span>
+                        <span id="uploadSuccessFileName" class="font-mono text-slate-600 text-right truncate max-w-[240px]"></span>
+                    </div>
+                    <div class="flex justify-between items-start gap-2">
+                        <span class="text-slate-500 font-medium shrink-0">Vigência(s):</span>
+                        <div id="uploadSuccessVenc" class="font-mono font-semibold text-slate-800 text-right space-y-1"></div>
                     </div>
                 </div>
 
@@ -1280,22 +1280,27 @@
                     <input type="text" id="uploadTitle" required class="mt-1 w-full border border-slate-300 rounded-lg p-2.5 focus:ring-2 focus:ring-sky-500 focus:outline-none" placeholder="Ex: Alvará Sanitário Municipal 2026/2027">
                 </div>
 
-                <div class="grid grid-cols-2 gap-4">
-                    <div>
-                        <label class="block font-medium text-slate-700">Data de Emissão *</label>
-                        <input type="date" id="uploadDataEmissao" required class="mt-1 w-full border border-slate-300 rounded-lg p-2.5 focus:ring-2 focus:ring-sky-500 focus:outline-none">
+                <div class="space-y-2.5">
+                    <div class="flex items-center justify-between gap-2">
+                        <label class="block font-medium text-slate-700">Arquivo(s) Comprobatório(s) e Datas (PDF, JPG, PNG) *</label>
+                        <button type="button" id="btnCopyFirstDates" onclick="copyFirstUploadDatesToAll()" class="hidden text-[11px] font-semibold text-sky-700 hover:text-sky-900 underline">
+                            Copiar datas do 1º para todos
+                        </button>
                     </div>
-                    <div>
-                        <label class="block font-medium text-slate-700">Data de Vencimento *</label>
-                        <input type="date" id="uploadDataVencimento" required class="mt-1 w-full border border-slate-300 rounded-lg p-2.5 focus:ring-2 focus:ring-sky-500 focus:outline-none">
-                    </div>
-                </div>
 
-                <div>
-                    <label class="block font-medium text-slate-700">Arquivo(s) Comprobatório(s) (PDF, JPG, PNG) *</label>
-                    <input type="file" id="uploadFileInput" accept=".pdf,.jpg,.jpeg,.png" required multiple onchange="updateUploadFilesHint()" class="mt-1 w-full border border-slate-300 rounded-lg p-2 text-slate-600 focus:outline-none file:mr-3 file:py-1.5 file:px-3 file:rounded-md file:border-0 file:text-xs file:font-semibold file:bg-sky-50 file:text-sky-700 hover:file:bg-sky-100">
-                    <span class="text-[10px] text-slate-500 block mt-1">É possível selecionar <strong>mais de um arquivo</strong>: todos serão anexados à <strong>mesma normativa</strong> (mesmo tipo, título e prazos), cada um registrado como um documento. Armazenamento seguro com criptografia e retenção em disco.</span>
-                    <span id="uploadFilesHint" class="hidden text-[11px] font-semibold text-sky-700 block mt-1"></span>
+                    <input type="file" id="uploadFileInput" accept=".pdf,.jpg,.jpeg,.png" multiple onchange="handleUploadFilesSelected(event)" class="hidden">
+
+                    <div id="uploadFilesList" class="space-y-2">
+                        <!-- Linhas de arquivos com datas individuais preenchidas via JS -->
+                    </div>
+
+                    <button type="button" onclick="triggerAddUploadFiles()" class="w-full py-2.5 px-3 border-2 border-dashed border-sky-300 bg-sky-50/60 hover:bg-sky-50 hover:border-sky-400 text-sky-700 rounded-xl font-semibold transition flex items-center justify-center gap-1.5">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path></svg>
+                        <span id="btnAddUploadFilesLabel">Selecionar arquivo(s) comprobatório(s)</span>
+                    </button>
+
+                    <span class="text-[10px] text-slate-500 block">Você pode anexar <strong>um ou mais arquivos</strong> na mesma normativa (inclusive em pastas diferentes clicando no botão acima). Cada documento possui sua própria <strong>data de emissão</strong> e <strong>data de vencimento</strong>.</span>
+                    <span id="uploadFilesHint" class="hidden text-[11px] font-semibold text-sky-700 block"></span>
                 </div>
 
                 <div class="pt-4 border-t border-slate-200 flex justify-end gap-3">
@@ -2656,6 +2661,7 @@
         
         let lastUploadedSupplierId = null;
         let lastUploadedDocTitle = null;
+        let uploadFileEntries = []; // [{ file, data_emissao, data_vencimento }]
 
         function resetUploadModalView(supplierId = null) {
             document.getElementById('uploadSuccessState')?.classList.add('hidden');
@@ -2664,10 +2670,10 @@
             document.getElementById('btnAttachAnotherDoc')?.classList.remove('hidden');
             document.getElementById('uploadDocTypeSelect').value = '';
             document.getElementById('uploadTitle').value = '';
-            document.getElementById('uploadDataEmissao').value = '';
-            document.getElementById('uploadDataVencimento').value = '';
-            document.getElementById('uploadFileInput').value = '';
-            updateUploadFilesHint();
+            const input = document.getElementById('uploadFileInput');
+            if (input) input.value = '';
+            uploadFileEntries = [];
+            renderUploadFilesList();
             if (supplierId) {
                 document.getElementById('uploadSupplierSelect').value = supplierId;
             }
@@ -2690,9 +2696,10 @@
 
             document.getElementById('uploadDocTypeSelect').value = '';
             document.getElementById('uploadTitle').value = '';
-            document.getElementById('uploadDataEmissao').value = '';
-            document.getElementById('uploadDataVencimento').value = '';
-            document.getElementById('uploadFileInput').value = '';
+            const input = document.getElementById('uploadFileInput');
+            if (input) input.value = '';
+            uploadFileEntries = [];
+            renderUploadFilesList();
 
             if (supplierId) {
                 document.getElementById('uploadSupplierSelect').value = supplierId;
@@ -2841,30 +2848,143 @@
             }
         }
 
-        function updateUploadFilesHint() {
+        function formatUploadFileSize(bytes) {
+            if (!Number.isFinite(bytes) || bytes <= 0) return '';
+            if (bytes < 1024) return `${bytes} B`;
+            if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+            return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+        }
+
+        function triggerAddUploadFiles() {
             const input = document.getElementById('uploadFileInput');
-            const hint = document.getElementById('uploadFilesHint');
-            if (!input || !hint) return;
-            const files = Array.from(input.files || []);
-            if (!files.length) {
-                hint.textContent = '';
-                hint.classList.add('hidden');
+            if (input) input.click();
+        }
+
+        function handleUploadFilesSelected(event) {
+            const input = event.target;
+            const selected = Array.from(input.files || []);
+            if (!selected.length) return;
+
+            selected.forEach(file => {
+                uploadFileEntries.push({
+                    file,
+                    data_emissao: '',
+                    data_vencimento: ''
+                });
+            });
+            // Limpa o input para permitir selecionar novamente arquivos de outra pasta
+            input.value = '';
+            renderUploadFilesList();
+        }
+
+        function updateUploadEntryDate(index, field, value) {
+            if (!uploadFileEntries[index]) return;
+            uploadFileEntries[index][field] = value;
+        }
+
+        function removeUploadFileEntry(index) {
+            if (index < 0 || index >= uploadFileEntries.length) return;
+            uploadFileEntries.splice(index, 1);
+            renderUploadFilesList();
+        }
+
+        function copyFirstUploadDatesToAll() {
+            if (uploadFileEntries.length < 2) return;
+            const first = uploadFileEntries[0];
+            if (!first.data_emissao && !first.data_vencimento) {
+                alert("Preencha primeiro as datas do 1º documento.");
                 return;
             }
-            hint.textContent = files.length === 1
-                ? `1 arquivo selecionado: ${files[0].name}`
-                : `${files.length} arquivos selecionados — todos irão para a mesma normativa: ${files.map(f => f.name).join(', ')}`;
-            hint.classList.remove('hidden');
+            for (let i = 1; i < uploadFileEntries.length; i++) {
+                if (first.data_emissao) uploadFileEntries[i].data_emissao = first.data_emissao;
+                if (first.data_vencimento) uploadFileEntries[i].data_vencimento = first.data_vencimento;
+            }
+            renderUploadFilesList();
+        }
+
+        function renderUploadFilesList() {
+            const list = document.getElementById('uploadFilesList');
+            const hint = document.getElementById('uploadFilesHint');
+            const btnLabel = document.getElementById('btnAddUploadFilesLabel');
+            const copyBtn = document.getElementById('btnCopyFirstDates');
+            if (!list) return;
+
+            if (btnLabel) {
+                btnLabel.textContent = uploadFileEntries.length === 0
+                    ? 'Selecionar arquivo(s) comprobatório(s)'
+                    : 'Adicionar mais documento(s)';
+            }
+            if (copyBtn) {
+                copyBtn.classList.toggle('hidden', uploadFileEntries.length < 2);
+            }
+
+            if (uploadFileEntries.length === 0) {
+                list.innerHTML = '';
+                if (hint) {
+                    hint.textContent = '';
+                    hint.classList.add('hidden');
+                }
+                return;
+            }
+
+            list.innerHTML = uploadFileEntries.map((entry, idx) => {
+                const safeName = escapeHtml(entry.file.name);
+                const sizeText = formatUploadFileSize(entry.file.size);
+                return `
+                    <div class="p-3 rounded-xl border border-slate-200 bg-slate-50 space-y-2.5">
+                        <div class="flex items-center justify-between gap-2">
+                            <div class="flex items-center gap-2 min-w-0">
+                                <span class="inline-flex items-center justify-center w-5 h-5 rounded-full bg-sky-100 text-sky-700 font-bold text-[10px] shrink-0">${idx + 1}</span>
+                                <span class="font-semibold text-slate-800 truncate" title="${safeName}">${safeName}</span>
+                                ${sizeText ? `<span class="text-[10px] text-slate-400 shrink-0">(${sizeText})</span>` : ''}
+                            </div>
+                            <button type="button" onclick="removeUploadFileEntry(${idx})" title="Remover arquivo" class="text-slate-400 hover:text-rose-600 font-bold text-base leading-none px-1 shrink-0">&times;</button>
+                        </div>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                            <div>
+                                <label class="block text-[11px] font-medium text-slate-600">Data de Emissão *</label>
+                                <input type="date" required value="${escapeHtml(entry.data_emissao)}" onchange="updateUploadEntryDate(${idx}, 'data_emissao', this.value)" oninput="updateUploadEntryDate(${idx}, 'data_emissao', this.value)" class="mt-0.5 w-full border border-slate-300 bg-white rounded-lg p-2 text-xs focus:ring-2 focus:ring-sky-500 focus:outline-none">
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-medium text-slate-600">Data de Vencimento *</label>
+                                <input type="date" required value="${escapeHtml(entry.data_vencimento)}" onchange="updateUploadEntryDate(${idx}, 'data_vencimento', this.value)" oninput="updateUploadEntryDate(${idx}, 'data_vencimento', this.value)" class="mt-0.5 w-full border border-slate-300 bg-white rounded-lg p-2 text-xs focus:ring-2 focus:ring-sky-500 focus:outline-none">
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+
+            if (hint) {
+                hint.textContent = uploadFileEntries.length === 1
+                    ? '1 arquivo pronto para envio.'
+                    : `${uploadFileEntries.length} arquivos prontos para envio na mesma normativa (cada um com suas próprias datas).`;
+                hint.classList.remove('hidden');
+            }
+        }
+
+        function updateUploadFilesHint() {
+            renderUploadFilesList();
         }
 
         async function submitDocumentUpload(e) {
             e.preventDefault();
             const btn = document.getElementById('btnUploadSubmit');
-            const fileInput = document.getElementById('uploadFileInput');
-            const files = Array.from(fileInput.files || []);
-            if (!files.length) { alert("Selecione ao menos um arquivo (PDF, JPG ou PNG)."); return; }
+            if (!uploadFileEntries.length) {
+                alert("Selecione ao menos um arquivo (PDF, JPG ou PNG).");
+                return;
+            }
+            for (let i = 0; i < uploadFileEntries.length; i++) {
+                const entry = uploadFileEntries[i];
+                if (!entry.data_emissao || !entry.data_vencimento) {
+                    alert(`Informe a data de emissão e a data de vencimento para o arquivo "${entry.file.name}".`);
+                    return;
+                }
+            }
+
             btn.disabled = true;
-            btn.textContent = files.length === 1 ? "Enviando arquivo..." : `Enviando ${files.length} arquivos...`;
+            btn.textContent = uploadFileEntries.length === 1
+                ? "Enviando arquivo..."
+                : `Enviando ${uploadFileEntries.length} arquivos...`;
 
             const supplierSelect = document.getElementById('uploadSupplierSelect');
             const supplierName = supplierSelect.options[supplierSelect.selectedIndex]?.text || 'este fornecedor';
@@ -2872,16 +2992,18 @@
             const docTitle = document.getElementById('uploadTitle').value;
             const docTypeSelect = document.getElementById('uploadDocTypeSelect');
             const docTypeName = docTypeSelect.options[docTypeSelect.selectedIndex]?.text || '';
-            const dataEmissao = document.getElementById('uploadDataEmissao').value;
-            const dataVencimento = document.getElementById('uploadDataVencimento').value;
 
             const form = new FormData();
             form.append('supplier_id', supplierId);
             form.append('doc_type_code', docTypeSelect.value);
             form.append('title', docTitle);
-            form.append('data_emissao', dataEmissao);
-            form.append('data_vencimento', dataVencimento);
-            files.forEach(f => form.append('file', f));
+            form.append('data_emissao', uploadFileEntries[0].data_emissao);
+            form.append('data_vencimento', uploadFileEntries[0].data_vencimento);
+            form.append('file_dates', JSON.stringify(uploadFileEntries.map(entry => ({
+                data_emissao: entry.data_emissao,
+                data_vencimento: entry.data_vencimento
+            }))));
+            uploadFileEntries.forEach(entry => form.append('file', entry.file));
 
             try {
                 const res = await fetch('/api/documents/upload', {
@@ -2893,17 +3015,39 @@
                     lastUploadedSupplierId = supplierId;
                     lastUploadedDocTitle = docTitle;
 
-                    // Preenche dados do documento no painel de sucesso
-                    const nomesArquivos = (data.filenames && data.filenames.length ? data.filenames : files.map(f => f.name));
-                    const qtdArquivos = data.count || nomesArquivos.length || files.length;
+                    // Preenche dados do(s) documento(s) no painel de sucesso
+                    const items = Array.isArray(data.items) && data.items.length
+                        ? data.items
+                        : uploadFileEntries.map(entry => ({
+                            filename: entry.file.name,
+                            data_emissao: entry.data_emissao,
+                            data_vencimento: entry.data_vencimento
+                        }));
+                    const nomesArquivos = (data.filenames && data.filenames.length ? data.filenames : items.map(i => i.filename));
+                    const qtdArquivos = data.count || nomesArquivos.length || items.length;
+
+                    const headingEl = document.getElementById('uploadSuccessHeading');
+                    if (headingEl) {
+                        headingEl.textContent = qtdArquivos === 1
+                            ? 'Documento Registrado com Sucesso'
+                            : `${qtdArquivos} Documentos Registrados com Sucesso`;
+                    }
                     document.getElementById('uploadSuccessDocTitle').textContent = docTitle;
                     document.getElementById('uploadSuccessDocType').textContent = docTypeName;
                     document.getElementById('uploadSuccessSupplierName').textContent = supplierName;
                     const arqEl = document.getElementById('uploadSuccessFileName');
-                    arqEl.textContent = qtdArquivos === 1 ? (nomesArquivos[0] || files[0].name) : `${qtdArquivos} arquivos: ${nomesArquivos.join(', ')}`;
+                    arqEl.textContent = qtdArquivos === 1 ? (nomesArquivos[0] || '') : `${qtdArquivos} arquivos: ${nomesArquivos.join(', ')}`;
                     arqEl.title = nomesArquivos.join(', ');
                     document.getElementById('uploadSuccessCount').textContent = qtdArquivos === 1 ? '1 arquivo' : `${qtdArquivos} arquivos (mesma normativa)`;
-                    document.getElementById('uploadSuccessVenc').textContent = formatDate(dataVencimento);
+
+                    const vencEl = document.getElementById('uploadSuccessVenc');
+                    if (qtdArquivos === 1) {
+                        vencEl.textContent = `Emissão: ${formatDate(items[0].data_emissao)} • Venc.: ${formatDate(items[0].data_vencimento)}`;
+                    } else {
+                        vencEl.innerHTML = items.map(i =>
+                            `<div class="text-[11px] leading-snug"><span class="font-sans font-normal text-slate-600">${escapeHtml(i.filename)}:</span> ${escapeHtml(formatDate(i.data_vencimento))}</div>`
+                        ).join('');
+                    }
 
                     // Alterna a tela do modal para o estado de sucesso mantendo aberto
                     document.getElementById('uploadForm').classList.add('hidden');

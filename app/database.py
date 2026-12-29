@@ -12,10 +12,13 @@ import tempfile
 from datetime import datetime
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-DB_PATH = os.path.join(BASE_DIR, "hsa_fornecedores.db")
-UPLOADS_DIR = os.path.join(BASE_DIR, "uploads")
+DB_PATH = os.environ.get("HSA_DB_PATH") or os.path.join(BASE_DIR, "hsa_fornecedores.db")
+UPLOADS_DIR = os.environ.get("HSA_UPLOADS_DIR") or os.path.join(BASE_DIR, "uploads")
 
 def get_db_connection():
+    db_dir = os.path.dirname(DB_PATH)
+    if db_dir:
+        os.makedirs(db_dir, exist_ok=True)
     # timeout: espera até 30s por um bloqueio antes de falhar com "database is locked"
     conn = sqlite3.connect(DB_PATH, timeout=30)
     conn.row_factory = sqlite3.Row

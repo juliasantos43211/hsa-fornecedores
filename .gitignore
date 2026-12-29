@@ -4,17 +4,19 @@
 *.db-shm
 *.db-journal
 
-# Documentos enviados e backups
+# Documentos enviados, dados persistentes e backups
 uploads/
 backups/
 backup-deploy-*/
+data/
 
 # Pacotes de atualização gerados
 *.zip
 
-# Variáveis de ambiente / segredos
+# Variáveis de ambiente / segredos e logs
 .env
 .env.*
+*.log
 
 # Python
 __pycache__/
@@ -22,9 +24,11 @@ __pycache__/
 *.pyo
 .venv/
 venv/
+.pytest_cache/
 
-# Sistema operacional / editores
+# Sistema operacional / editores / auxiliares
 .DS_Store
 Thumbs.db
 .vscode/
 .idea/
+package-lock.json

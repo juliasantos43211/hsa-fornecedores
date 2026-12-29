@@ -14,7 +14,7 @@ from datetime import datetime, timedelta
 from app.database import get_db_connection, backup_completo, BASE_DIR, DB_PATH
 from app.email_service import build_alert_email_html, SessaoSMTP
 
-BACKUP_DIR = os.path.join(BASE_DIR, "backups")
+BACKUP_DIR = os.environ.get("HSA_BACKUPS_DIR") or os.path.join(BASE_DIR, "backups")
 
 MANTER_BACKUPS_SEMANAIS = 4   # quantos backups semanais manter
 DIA_BACKUP_SEMANAL = 4        # 0=segunda, 1=terça, 2=quarta, 3=quinta, 4=sexta

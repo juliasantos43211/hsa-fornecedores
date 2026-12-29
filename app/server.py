@@ -201,8 +201,8 @@ def montar_filtro_auditoria(query) -> tuple:
 
     return ((" WHERE " + " AND ".join(conds)) if conds else ""), params
 
-UPLOADS_DIR = os.path.join(BASE_DIR, "uploads")
-BACKUPS_DIR = os.path.join(BASE_DIR, "backups")
+UPLOADS_DIR = os.environ.get("HSA_UPLOADS_DIR") or os.path.join(BASE_DIR, "uploads")
+BACKUPS_DIR = os.environ.get("HSA_BACKUPS_DIR") or os.path.join(BASE_DIR, "backups")
 TEMPLATE_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "templates", "index.html")
 
 os.makedirs(UPLOADS_DIR, exist_ok=True)
@@ -1389,8 +1389,9 @@ class HSAHandler(BaseHTTPRequestHandler):
             return
 
         # 6. Upload de documento(s) (Multipart/Form-Data). Aceita vários arquivos
-        # no mesmo envio: todos entram na mesma normativa (mesmo tipo, título e
-        # prazos), cada um como um documento próprio no repositório.
+        # no mesmo envio: todos entram na mesma normativa (mesmo tipo e título),
+        # cada um como um documento próprio no repositório, podendo ter datas de
+        # emissão e vencimento individuais via campo JSON `file_dates`.
         if path == "/api/documents/upload":
             user = self.get_current_user()
             if not user:
@@ -1433,9 +1434,10 @@ class HSAHandler(BaseHTTPRequestHandler):
             title = fields.get('title', '').strip()
             data_emissao = fields.get('data_emissao', '').strip()
             data_vencimento = fields.get('data_vencimento', '').strip()
+            file_dates_raw = fields.get('file_dates', '').strip()
 
-            if not supp_id_str or not supp_id_str.isdigit() or not doc_type_code or not title or not data_emissao or not data_vencimento:
-                self.send_error_json("Campos obrigatórios faltando: fornecedor, tipo, título, data de emissão e vencimento.")
+            if not supp_id_str or not supp_id_str.isdigit() or not doc_type_code or not title:
+                self.send_error_json("Campos obrigatórios faltando: fornecedor, tipo e título.")
                 return
 
             supp_id = int(supp_id_str)
@@ -1450,9 +1452,51 @@ class HSAHandler(BaseHTTPRequestHandler):
                 self.send_error_json(f"Máximo de {MAX_FILES_PER_UPLOAD} arquivos por envio. Anexe o restante em um novo envio, mantendo a mesma normativa.")
                 return
 
+            # Resolve datas por arquivo: aceita `file_dates` (JSON list alinhada aos
+            # arquivos) ou, para compatibilidade, usa `data_emissao`/`data_vencimento`
+            # globais para todos os arquivos do lote.
+            datas_por_arquivo = []
+            if file_dates_raw:
+                try:
+                    parsed_dates = json.loads(file_dates_raw)
+                except (ValueError, TypeError):
+                    self.send_error_json("Formato inválido para as datas dos arquivos.", 400)
+                    return
+                if not isinstance(parsed_dates, list) or len(parsed_dates) != len(arquivos):
+                    self.send_error_json("A quantidade de datas informadas deve corresponder à quantidade de arquivos anexados.", 400)
+                    return
+                for idx, item in enumerate(parsed_dates):
+                    fname = arquivos[idx][0]
+                    if not isinstance(item, dict):
+                        self.send_error_json(f"Datas inválidas para o arquivo '{fname}'.", 400)
+                        return
+                    em = str(item.get('data_emissao') or '').strip() or data_emissao
+                    vc = str(item.get('data_vencimento') or '').strip() or data_vencimento
+                    if not em or not vc:
+                        self.send_error_json(f"Informe a data de emissão e a data de vencimento para o arquivo '{fname}'.", 400)
+                        return
+                    try:
+                        datetime.strptime(em, "%Y-%m-%d")
+                        datetime.strptime(vc, "%Y-%m-%d")
+                    except ValueError:
+                        self.send_error_json(f"Data inválida para o arquivo '{fname}'. Use o formato AAAA-MM-DD.", 400)
+                        return
+                    datas_por_arquivo.append((em, vc))
+            else:
+                if not data_emissao or not data_vencimento:
+                    self.send_error_json("Campos obrigatórios faltando: fornecedor, tipo, título, data de emissão e vencimento.")
+                    return
+                try:
+                    datetime.strptime(data_emissao, "%Y-%m-%d")
+                    datetime.strptime(data_vencimento, "%Y-%m-%d")
+                except ValueError:
+                    self.send_error_json("Data de emissão ou vencimento inválida. Use o formato AAAA-MM-DD.", 400)
+                    return
+                datas_por_arquivo = [(data_emissao, data_vencimento)] * len(arquivos)
+
             # Valida TODOS os arquivos antes de gravar qualquer um (o lote é tudo-ou-nada)
             preparados = []
-            for filename, file_data, file_mime in arquivos:
+            for idx, (filename, file_data, file_mime) in enumerate(arquivos):
                 if not file_data:
                     self.send_error_json(f"Arquivo '{filename}' está vazio.")
                     return
@@ -1467,12 +1511,13 @@ class HSAHandler(BaseHTTPRequestHandler):
                 if not _validate_file_magic(file_data, ext):
                     self.send_error_json(f"Conteúdo do arquivo '{filename}' não corresponde à extensão permitida (PDF, JPG ou PNG).")
                     return
-                preparados.append((filename, file_data, file_mime, clean_name))
+                doc_em, doc_vc = datas_por_arquivo[idx]
+                preparados.append((filename, file_data, file_mime, clean_name, doc_em, doc_vc))
 
             # Salva os arquivos com prefixo de timestamp + índice (nomes únicos no lote)
             stamp_ms = int(datetime.now().timestamp() * 1000)
-            salvos = []   # [(safe_filename, caminho, filename, file_data, file_mime)]
-            for idx, (filename, file_data, file_mime, clean_name) in enumerate(preparados, start=1):
+            salvos = []   # [(safe_filename, caminho, filename, file_data, file_mime, doc_em, doc_vc)]
+            for idx, (filename, file_data, file_mime, clean_name, doc_em, doc_vc) in enumerate(preparados, start=1):
                 safe_filename = f"{supp_id}_{stamp_ms}_{idx}_{clean_name}"
                 file_save_path = _safe_join(UPLOADS_DIR, safe_filename)
                 if not file_save_path:
@@ -1486,16 +1531,16 @@ class HSAHandler(BaseHTTPRequestHandler):
                     return
                 with open(file_save_path, "wb") as f:
                     f.write(file_data)
-                salvos.append((safe_filename, file_save_path, filename, file_data, file_mime))
+                salvos.append((safe_filename, file_save_path, filename, file_data, file_mime, doc_em, doc_vc))
 
             now = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
             conn = get_db_connection()
             cur = conn.cursor()
 
             status_val = 'em_analise'
-            document_ids, filenames = [], []
+            document_ids, filenames, items = [], [], []
             try:
-                for safe_filename, _path, filename, file_data, file_mime in salvos:
+                for safe_filename, _path, filename, file_data, file_mime, doc_em, doc_vc in salvos:
                     cur.execute("""
                         INSERT INTO documents (
                             supplier_id, doc_type_code, title, file_path, file_name, file_size, mime_type,
@@ -1504,17 +1549,23 @@ class HSAHandler(BaseHTTPRequestHandler):
                         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                     """, (
                         supp_id, doc_type_code, title, safe_filename, filename, len(file_data), file_mime or "application/octet-stream",
-                        data_emissao, data_vencimento, status_val, user['id'],
+                        doc_em, doc_vc, status_val, user['id'],
                         None, now, now
                     ))
                     doc_id = cur.lastrowid
                     document_ids.append(doc_id)
                     filenames.append(filename)
+                    items.append({
+                        "id": doc_id,
+                        "filename": filename,
+                        "data_emissao": doc_em,
+                        "data_vencimento": doc_vc
+                    })
                     log_audit(user['id'], user['name'], "UPLOAD_DOCUMENTO",
-                              f"Upload do documento '{title}' para o fornecedor ID {supp_id}. Vencimento: {data_vencimento}. Arquivo: {filename} ({len(salvos)} arquivo(s) na normativa).",
+                              f"Upload do documento '{title}' para o fornecedor ID {supp_id}. Emissão: {doc_em}. Vencimento: {doc_vc}. Arquivo: {filename} ({len(salvos)} arquivo(s) na normativa).",
                               ip=self.client_ip(), conn=conn, entity_type='document', entity_id=doc_id,
                               metadata={"title": title, "supplier_id": supp_id, "doc_type_code": doc_type_code,
-                                        "data_vencimento": data_vencimento, "file_name": filename,
+                                        "data_emissao": doc_em, "data_vencimento": doc_vc, "file_name": filename,
                                         "arquivos_no_lote": len(salvos)})
                 recalcular_status_fornecedor(cur, supp_id)
                 conn.commit()
@@ -1540,7 +1591,8 @@ class HSAHandler(BaseHTTPRequestHandler):
                 "document_ids": document_ids,
                 "count": total,
                 "filename": filenames[0] if filenames else None,
-                "filenames": filenames
+                "filenames": filenames,
+                "items": items
             })
             return
 

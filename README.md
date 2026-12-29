@@ -8,7 +8,7 @@
 
 ## 🏥 Versão Limpa (Pronta para Operação Real)
 
-Esta versão foi configurada sem dados de teste ou fornecedores fictícios, preservando a estrutura normativa completa do hospital e incluindo o **Módulo de Gestão de Usuários** para que o Administrador cadastre e gerencie a equipe interna do hospital.
+Esta versão foi configurada sem dados de teste ou fornecedores fictícios, preservando a estrutura normativa completa do hospital e incluindo o **Módulo de Gestão de Usuários** e a aba **Opções** (tipos de documentos e categorias de fornecimento configuráveis) para que o Administrador gerencie o sistema.
 
 ---
 
@@ -42,10 +42,145 @@ O Administrador tem acesso à aba **"Gestão de Usuários"** no menu principal:
 
 ---
 
-## 🚀 Como Iniciar o Servidor
+## 🚀 Como Rodar Localmente (Python)
 
+As dependências do projeto (`reportlab`, `Pillow` e `pypdf`) estão listadas em `requirements.txt`.
+
+### 1. Criar ambiente virtual e instalar dependências
 ```powershell
-cd "C:\Users\Julia Santos\.gemini\antigravity\scratch\hsa-gestao-fornecedores"
-python run.py
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
 ```
-Acesse no navegador: **`http://localhost:8800`**
+
+### 2. Iniciar o servidor
+Dê duplo clique em `iniciar.bat` ou execute no terminal:
+```powershell
+.\.venv\Scripts\python.exe run.py
+```
+
+Acesse no navegador: **`http://localhost:8800`**.
+
+### 3. Executar os testes automatizados
+```powershell
+.\.venv\Scripts\python.exe -m unittest discover -s tests -v
+```
+
+---
+
+## 🐳 Como Rodar com Docker
+
+Requer **Docker** e **Docker Compose** instalados.
+
+### Subir a aplicação
+```powershell
+docker compose up -d --build
+```
+
+Acesse no navegador: **`http://localhost:8800`**.
+
+### Ver logs e parar
+```powershell
+docker compose logs -f
+docker compose down
+```
+
+### Persistência de Dados e Variáveis de Ambiente
+- O `docker-compose.yml` usa o volume nomeado **`hsa_fornecedores_data`** montado em `/data`, armazenando juntos o banco SQLite (em modo WAL), os uploads e os backups:
+  - `HSA_DB_PATH=/data/hsa_fornecedores.db`
+  - `HSA_UPLOADS_DIR=/data/uploads`
+  - `HSA_BACKUPS_DIR=/data/backups`
+  - `HSA_BASE_URL=http://localhost:8800` (ajuste para o IP/domínio em produção)
+  - `HSA_PORTS=8800`
+  - `TZ=America/Sao_Paulo`
+
+### Migrar um banco local existente para o container (opcional)
+Caso queira levar um `hsa_fornecedores.db` e `uploads/` já existentes para o volume Docker:
+```powershell
+docker compose up -d --no-start
+docker cp hsa_fornecedores.db hsa-fornecedores:/data/hsa_fornecedores.db
+docker cp uploads/. hsa-fornecedores:/data/uploads/
+docker compose run --rm -u root --entrypoint sh hsa-fornecedores -c "chown -R appuser:appuser /data"
+docker compose start
+```
+
+---
+
+## 🐧 Instalação em Servidor Ubuntu com Docker
+
+### 1. Atualizar o sistema e instalar Docker + Docker Compose
+```bash
+sudo apt update && sudo apt upgrade -y
+sudo apt install -y ca-certificates curl git
+
+sudo install -m 0755 -d /etc/apt/keyrings
+sudo curl -fsSL https://download.docker.com/linux/ubuntu/gpg -o /etc/apt/keyrings/docker.asc
+sudo chmod a+r /etc/apt/keyrings/docker.asc
+
+echo \
+  "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/ubuntu \
+  $(. /etc/os-release && echo "$VERSION_CODENAME") stable" | \
+  sudo tee /etc/apt/sources.list.d/docker.list > /dev/null
+
+sudo apt update
+sudo apt install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
+sudo systemctl enable --now docker
+sudo usermod -aG docker "$USER"
+```
+> Após `usermod -aG docker`, saia e entre novamente na sessão SSH (ou rode `newgrp docker`) para executar `docker` sem `sudo`.
+
+### 2. Clonar o repositório
+```bash
+sudo mkdir -p /opt/hsa-fornecedores
+sudo chown "$USER":"$USER" /opt/hsa-fornecedores
+git clone https://github.com/jpribeiro1987/sistema_fornecedores.git /opt/hsa-fornecedores
+cd /opt/hsa-fornecedores
+```
+
+### 3. Configurar URL base (opcional, recomendado em produção)
+Crie um arquivo `.env` na pasta `/opt/hsa-fornecedores` informando o IP ou domínio do servidor:
+```bash
+cat <<'EOF' > /opt/hsa-fornecedores/.env
+HSA_BASE_URL=http://IP_DO_SERVIDOR:8800
+EOF
+```
+
+### 4. Subir a aplicação
+```bash
+docker compose up -d --build
+```
+
+### 5. Liberar a porta 8800 no firewall (se o UFW estiver ativo)
+```bash
+sudo ufw allow 8800/tcp
+sudo ufw status
+```
+
+### 6. Validar o funcionamento
+```bash
+docker compose ps
+docker compose logs -f --tail=50
+curl -i http://localhost:8800/api/auth/me
+```
+Acesse no navegador: **`http://IP_DO_SERVIDOR:8800`**.
+
+### 7. Atualizar no futuro (novo deploy com backup preventivo)
+```bash
+cd /opt/hsa-fornecedores
+
+# 1. Backup preventivo do volume /data (banco + uploads + backups)
+mkdir -p ~/backups-hsa
+docker run --rm -v hsa_fornecedores_data:/data:ro -v ~/backups-hsa:/backup alpine \
+  tar czf "/backup/hsa_data_$(date +%Y%m%d_%H%M%S).tar.gz" -C /data .
+
+# 2. Baixar atualizações do GitHub
+git pull origin main
+
+# 3. Reconstruir a imagem e recriar apenas o container (sem apagar o volume)
+docker compose up -d --build
+
+# 4. Validar saúde e logs
+docker compose ps
+docker compose logs --tail=50
+curl -i http://localhost:8800/api/auth/me
+```
+> **Importante:** Nunca use `docker compose down -v` — a flag `-v` apaga o volume `hsa_fornecedores_data`. Os dados em `/data` (banco SQLite, uploads e backups) permanecem preservados entre atualizações.

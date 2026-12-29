@@ -89,7 +89,7 @@ class TestOpcoesAdmin(unittest.TestCase):
         conn.close()
         return supp_id
 
-    def _upload(self, cookie, supplier_id, doc_type_code, files, title="Documento Teste HSA"):
+    def _upload(self, cookie, supplier_id, doc_type_code, files, title="Documento Teste HSA", file_dates=None, include_global_dates=True):
         boundary = "----HSATestBoundary9876"
         partes = []
 
@@ -100,8 +100,11 @@ class TestOpcoesAdmin(unittest.TestCase):
         campo("supplier_id", str(supplier_id))
         campo("doc_type_code", doc_type_code)
         campo("title", title)
-        campo("data_emissao", hoje.isoformat())
-        campo("data_vencimento", (hoje + timedelta(days=365)).isoformat())
+        if include_global_dates:
+            campo("data_emissao", hoje.isoformat())
+            campo("data_vencimento", (hoje + timedelta(days=365)).isoformat())
+        if file_dates is not None:
+            campo("file_dates", json.dumps(file_dates))
         for filename, conteudo, mime in files:
             partes.append(
                 f"--{boundary}\r\nContent-Disposition: form-data; name=\"file\"; filename=\"{filename}\"\r\n"
@@ -244,6 +247,71 @@ class TestOpcoesAdmin(unittest.TestCase):
         ])
         self.assertEqual(status, 400)
         self.assertFalse(resp.get("success"))
+        conn = get_db_connection()
+        total = conn.execute("SELECT COUNT(*) AS n FROM documents WHERE supplier_id = ?",
+                             (supp_id,)).fetchone()["n"]
+        conn.close()
+        self.assertEqual(total, 0)
+
+    def test_upload_multiplo_com_datas_diferentes_por_arquivo(self):
+        admin = self._login()
+        supp_id = self._insert_supplier("Gases Medicinais", cnpj="44.444.444/0001-44")
+        conn = get_db_connection()
+        tipo = conn.execute("SELECT code FROM document_types ORDER BY id LIMIT 1").fetchone()
+        conn.close()
+
+        datas = [
+            {"data_emissao": "2026-01-10", "data_vencimento": "2027-01-10"},
+            {"data_emissao": "2026-06-15", "data_vencimento": "2027-06-15"},
+        ]
+        status, resp = self._upload(
+            admin, supp_id, tipo["code"],
+            [
+                ("doc_a.pdf", PDF_BYTES + b"A", "application/pdf"),
+                ("doc_b.pdf", PDF_BYTES + b"B", "application/pdf"),
+            ],
+            file_dates=datas,
+            include_global_dates=False,
+        )
+        self.assertEqual(status, 200, resp)
+        self.assertEqual(resp["count"], 2)
+        self.assertEqual(len(resp["items"]), 2)
+        self.assertEqual(resp["items"][0]["data_emissao"], "2026-01-10")
+        self.assertEqual(resp["items"][0]["data_vencimento"], "2027-01-10")
+        self.assertEqual(resp["items"][1]["data_emissao"], "2026-06-15")
+        self.assertEqual(resp["items"][1]["data_vencimento"], "2027-06-15")
+
+        conn = get_db_connection()
+        rows = conn.execute(
+            "SELECT file_name, data_emissao, data_vencimento FROM documents WHERE supplier_id = ? ORDER BY id",
+            (supp_id,)
+        ).fetchall()
+        conn.close()
+        self.assertEqual([(r["file_name"], r["data_emissao"], r["data_vencimento"]) for r in rows], [
+            ("doc_a.pdf", "2026-01-10", "2027-01-10"),
+            ("doc_b.pdf", "2026-06-15", "2027-06-15"),
+        ])
+
+    def test_upload_multiplo_file_dates_invalido_nao_grava_nada(self):
+        admin = self._login()
+        supp_id = self._insert_supplier("Gases Medicinais", cnpj="55.555.555/0001-55")
+        conn = get_db_connection()
+        tipo = conn.execute("SELECT code FROM document_types ORDER BY id LIMIT 1").fetchone()
+        conn.close()
+
+        # Quantidade divergente de file_dates vs arquivos
+        status, resp = self._upload(
+            admin, supp_id, tipo["code"],
+            [
+                ("doc1.pdf", PDF_BYTES + b"1", "application/pdf"),
+                ("doc2.pdf", PDF_BYTES + b"2", "application/pdf"),
+            ],
+            file_dates=[{"data_emissao": "2026-01-10", "data_vencimento": "2027-01-10"}],
+            include_global_dates=False,
+        )
+        self.assertEqual(status, 400)
+        self.assertFalse(resp.get("success"))
+
         conn = get_db_connection()
         total = conn.execute("SELECT COUNT(*) AS n FROM documents WHERE supplier_id = ?",
                              (supp_id,)).fetchone()["n"]
